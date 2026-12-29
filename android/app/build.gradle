@@ -1,0 +1,42 @@
+plugins { id 'com.android.application' }
+
+// Reuse the same ../.env the Mac server reads, so key, model and prompt live in one place.
+def env = [:]
+def envFile = rootProject.file('../.env')
+if (envFile.exists()) envFile.eachLine { line ->
+    line = line.trim()
+    if (line && !line.startsWith('#') && line.contains('=')) {
+        def (k, v) = line.split('=', 2)
+        env[k.trim()] = v.trim().replaceAll(/^["']|["']$/, '')
+    }
+}
+def javaString = { String s -> '"' + (s ?: '').replace('\\', '\\\\').replace('"', '\\"') + '"' }
+
+android {
+    namespace 'com.ccc.cam'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.ccc.cam'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        // The key is compiled into the APK: fine for a personal device, do not share the APK.
+        buildConfigField 'String', 'API_KEY', javaString(env.OPENROUTER_API_KEY)
+        buildConfigField 'String', 'MODEL', javaString(env.OPENROUTER_MODEL ?: 'openai/gpt-4o-mini')
+        buildConfigField 'String', 'PROMPT', javaString(env.PROMPT ?: 'Describe what you see in this image.')
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.herohan:UVCAndroid:1.0.13'
+    // The library's transitive deps mix Kotlin stdlib 1.6 and 1.8; the BOM aligns them
+    // (otherwise the build fails with "Duplicate class kotlin...").
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+}
