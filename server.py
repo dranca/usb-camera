@@ -4,7 +4,7 @@
 Run on the Mac, open http://<mac-ip>:8000 on the phone (same Wi-Fi).
 Trigger a capture with the button on the page or: curl -X POST http://<mac-ip>:8000/capture
 """
-import base64, ctypes, json, os, queue, subprocess, tempfile, threading, time, urllib.request
+import atexit, base64, ctypes, json, os, queue, subprocess, tempfile, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -173,5 +173,13 @@ if __name__ == "__main__":
     ip = subprocess.run(["ipconfig", "getifaddr", "en0"],
                         capture_output=True, text=True).stdout.strip() or "localhost"
     threading.Thread(target=watch_middle_button, daemon=True).start()
+    # Headphone play/pause button trigger: a Swift helper, because that button only reaches
+    # the "now playing" app. Skipped quietly on a Mac without Xcode's swift.
+    try:
+        helper = subprocess.Popen(["swift", os.path.join(HERE, "headphone_trigger.swift")],
+                                  env=dict(os.environ, PORT=str(PORT)))
+        atexit.register(helper.terminate)
+    except FileNotFoundError:
+        print("swift not found: headphone button trigger disabled")
     print("Open on your phone: http://%s:%d" % (ip, PORT))
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
