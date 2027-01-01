@@ -21,6 +21,8 @@ if os.path.exists(env_path):
 PORT = int(os.environ.get("PORT", "8000"))
 MODEL = os.environ.get("OPENROUTER_MODEL", "openai/gpt-4o-mini")
 PROMPT = os.environ.get("PROMPT", "Describe what you see in this image.")
+# Every captured photo is kept here, named by date and time.
+SAVE_DIR = os.path.expanduser(os.environ.get("SAVE_DIR", os.path.join(HERE, "captures")))
 
 clients = []  # one queue per connected phone
 clients_lock = threading.Lock()
@@ -121,6 +123,9 @@ def capture_and_process():
     try:
         broadcast("status", "Taking photo...")
         jpeg = take_photo()
+        os.makedirs(SAVE_DIR, exist_ok=True)
+        with open(os.path.join(SAVE_DIR, time.strftime("%Y%m%d-%H%M%S.jpg")), "wb") as f:
+            f.write(jpeg)
         broadcast("status", "Asking %s..." % MODEL)
         broadcast("result", ask_model(jpeg))
     except urllib.error.HTTPError as e:
